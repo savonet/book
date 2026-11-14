@@ -122,14 +122,51 @@ containing all the code, which is managed using the git\index{git} version contr
 
 ```
 git clone https://github.com/savonet/liquidsoap.git
+cd liquidsoap
 ```
 
-This will create a `liquidsoap` directory with the sources, and you can then
-instruct opam to install Liquidsoap from this directory with the following
-commands:
+This creates a `liquidsoap` directory with the sources of the `main` branch,
+where the next version is developed. If you only want to work on the code, the
+simplest is to build it directly, without installing it, as explained in [the
+section on building from source](#sec:build-from-source).
+
+Most libraries of the Liquidsoap ecosystem, such as the bindings to FFmpeg,
+LAME or SRT, are developed in the same repository, in the `src/modules/synced/`
+directory, and published separately on opam from there. The code of `main`
+often relies on changes to those libraries which are not published yet. In
+order to install `main` with opam, for instance to run it on your radio when a
+new version is about to be released, you should thus declare to opam the
+packages of Liquidsoap and the libraries you use from your checkout, and then
+install them:
 
 ```
-opam pin add liquidsoap .
+opam pin -ny .
+opam pin -ny src/modules/synced/ffmpeg
+opam install liquidsoap ffmpeg
+```
+
+The `opam pin` command declares packages to opam without installing them yet:
+the first command declares the packages Liquidsoap is split in, which have to
+be of the same version, and the second one the bindings to FFmpeg. In order to
+declare all the libraries of `src/modules/synced/` at once, and then install
+Liquidsoap with the ones you want, you can use
+
+```
+opam pin -ny .
+for dir in src/modules/synced/*/; do opam pin -ny "$dir"; done
+opam install liquidsoap ffmpeg lame srt
+```
+
+A version which is already released can be installed from source in the same
+way. Its code is found in the branches of the form `vX.Y.x-latest`, such as
+`v2.5.x-latest` for the 2.5 versions, from which the rolling releases are built.
+For those, the libraries published on opam are generally the right ones, so that
+declaring the packages of Liquidsoap is enough:
+
+```
+git checkout v2.5.x-latest
+opam pin -ny .
+opam install liquidsoap
 ```
 
 From time to time you can update your version by downloading the latest code and
@@ -144,14 +181,15 @@ As an alternative to pinning from source, rolling release binaries are available
 for upcoming versions, see [the section on versions and releases](#sec:versions)
 below.
 
-#### Updating libraries
+#### Libraries developed elsewhere
 
-If you also need a cutting-edge version of a library in the Liquidsoap ecosystem
-(say, `ocaml-ffmpeg`), you can clone it and pin it directly with opam:
+A library which is not in the repository of Liquidsoap, such as the bindings to
+POSIX sockets, can be cloned and pinned directly with opam in order to use its
+latest version:
 
 ```
-git clone https://github.com/savonet/ocaml-ffmpeg.git
-cd ocaml-ffmpeg
+git clone https://github.com/savonet/ocaml-posix.git
+cd ocaml-posix
 opam pin add .
 ```
 
@@ -179,11 +217,26 @@ features included. You can also inspect a running installation with
 
 ### Linux
 
-Official packages from the [Liquidsoap release
-page](https://github.com/savonet/liquidsoap/releases) are available for Debian,
-Ubuntu, and Alpine (see the supported releases table in the [versions
-section](#sec:versions)). These packages ship with their own build of FFmpeg,
-including `fdk-aac` support, so no third-party repository has to be enabled.
+Official packages are available for Debian, Ubuntu, Fedora and Alpine (see the
+supported releases table in the [versions section](#sec:versions)). The Debian
+and Ubuntu packages ship with their own build of FFmpeg, so no third-party
+repository has to be enabled. The Fedora packages use the FFmpeg of Fedora,
+which leaves out patent-encumbered codecs such as the H.264 encoder: installing
+the full FFmpeg from [RPM Fusion](https://rpmfusion.org/Howto/Multimedia) adds
+them, without having to reinstall Liquidsoap.
+
+The simplest way to get them is to add our package repository to your system,
+which the following command does for you:
+
+```
+curl -fsSL https://repo.liquidsoap.info/setup.sh | sudo sh
+```
+
+It asks which release to follow, after which Liquidsoap is installed and
+upgraded with the rest of the system, by `apt-get install liquidsoap`,
+`dnf install liquidsoap` or `apk add liquidsoap` depending on your distribution.
+The packages can also be downloaded by hand from the [Liquidsoap release
+page](https://github.com/savonet/liquidsoap/releases).
 
 Your distribution may also carry its own `liquidsoap` package (e.g. via
 `sudo apt install liquidsoap`), though these may lag behind the latest release.
@@ -197,10 +250,13 @@ is opam, as described above.
 
 Pre-built binaries are provided on the [releases
 page](https://github.com/savonet/liquidsoap/releases) in a file with a name of
-the form `liquidsoap-vN.N.N-win64.zip`. It contains directly the program, no
-installer is provided at the moment.
+the form `liquidsoap-N.N.N-win64.zip`. It contains directly the program, no
+installer is provided at the moment. On Windows, the encoders other than
+`%ffmpeg` are disabled, because they cannot be linked together with FFmpeg's
+libraries, so that `%ffmpeg` should be used for all encoding, for instance
+`%ffmpeg(format="mp3", %audio(codec="libmp3lame"))` for mp3.
 
-Building from source
+Building from source {#sec:build-from-source}
 --------------------
 
 Building Liquidsoap from source is intended for developers who need to modify
@@ -216,27 +272,30 @@ Docker image
 
 [Docker](https://www.docker.com/)\index{Docker} images are provided as `savonet/liquidsoap`
 on [Docker Hub](https://hub.docker.com/r/savonet/liquidsoap). These are
-Debian-based images with Liquidsoap pre-installed (kept minimal for size), which
-you can use to easily and securely deploy scripts.
+Debian-based images with Liquidsoap pre-installed, which you can use to easily
+and securely deploy scripts. Each tag also exists in a `-minimal` variant (e.g.
+`v2.5.0-minimal`), Alpine-based images are provided as
+`savonet/liquidsoap-alpine`, and all of them are also available from
+`ghcr.io/savonet/`.
 
 Images are tagged with:
 
-- a release version (e.g. `v2.4.5`), which may be updated,
+- a release version (e.g. `v2.5.0`), which may be updated,
 - a git commit SHA (e.g. `a24bf49`), which is permanent,
-- a rolling-release tag (e.g. `rolling-release-v2.4.x`), which tracks the latest
+- a rolling-release tag (e.g. `rolling-release-v2.5.x`), which tracks the latest
   snapshot for that branch.
 
-For example, to pull release `2.4.5`:
+For example, to pull release `2.5.0`:
 
 ```
-docker pull savonet/liquidsoap:v2.4.5
+docker pull savonet/liquidsoap:v2.5.0
 ```
 
 We refer the reader to the Docker documentation for the way such images can be
 used. For instance, you can have a shell on such an image with
 
 ```
-docker run -it --entrypoint /bin/bash savonet/liquidsoap:v2.4.5
+docker run -it --entrypoint /bin/bash savonet/liquidsoap:v2.5.0
 ```
 
 By default, the docker image does not have access to the soundcard of the local
@@ -246,7 +305,7 @@ computer inside the image. For instance, you can play a sine (see
 [there](#sec:sound-sine)) by running:
 
 ```
-docker run -it -v /dev/snd:/dev/snd --privileged savonet/liquidsoap:v2.4.5 liquidsoap 'output.alsa(sine())'
+docker run -it -v /dev/snd:/dev/snd --privileged savonet/liquidsoap:v2.5.0 'output.alsa(sine())'
 ```
 
 This single line should work on any computer on which Docker is installed: no
@@ -282,13 +341,13 @@ before deploying them in production.
 
 The current release status is the following one:
 
-| Branch  | Latest release | Supported | Rolling Release          |
-|---------|----------------|-----------|--------------------------|
-| `2.5.x` | (in dev)       | (dev)     | `main` branch            |
-| `2.4.x` | 2.4.5          | \ding{51} | `rolling-release-v2.4.x` |
-| `2.3.x` | 2.3.3          | \ding{55} | none                     |
+| Branch  | Latest release | Supported     | Rolling Release          |
+|---------|----------------|---------------|--------------------------|
+| `2.5.x` | 2.5.0          | \ding{51}     | `rolling-release-v2.5.x` |
+| `2.4.x` | 2.4.7          | (sunset)      | `rolling-release-v2.4.x` |
+| `2.3.x` | 2.3.3          | \ding{55}     | none                     |
 
-This means that all developments and new features are brought to the 2.5.x branch, but we still support 2.4.x versions in order to let our users adapt their scripts to the new features and language improvements.
+This means that all developments and new features are brought to the 2.5.x branch. The 2.4.x branch is being sunset: it only receives fixes for a while, which leaves some time to adapt scripts to the new features and language improvements.
 
 ### Rolling releases
 
@@ -304,6 +363,7 @@ immutable links to release assets, use
 |---------|--------------------------------------|---------------------|----------------------------------|
 | Debian  | stable (`trixie`), testing (`forky`) | `amd64`, `arm64`    |                                  |
 | Ubuntu  | LTS (`resolute`), latest (`plucky`)  | `amd64`, `arm64`    |                                  |
+| Fedora  | latest (45)                          | `x86_64`, `aarch64` | full codecs need RPM Fusion      |
 | Alpine  | `edge`                               | `x86_64`, `aarch64` |                                  |
 | Windows | N/A                                  | 64-bit              | `.zip` archive                   |
 
@@ -409,7 +469,7 @@ always available. The libraries listed below are all optional.
 ### General
 
 - `inotify`: filesystem watch, to reload playlists automatically when a file
-  changes (Linux only; macOS uses a native equivalent),
+  changes (Linux only; elsewhere, files are checked periodically for changes),
 - `lo`: OSC (Open Sound Control) support via liblo, for controlling Liquidsoap
   from phone apps or hardware controllers,
 - `osc-unix`: pure-OCaml OSC alternative to `lo`,
@@ -448,7 +508,6 @@ library, which is bundled with Liquidsoap).
 
 ### Audio file formats
 
-- `faad`: AAC decoding,
 - `fdkaac`: AAC-LC/HE-AAC encoding via the Fraunhofer FDK library,
 - `ffmpeg`: encoding and decoding of all FFmpeg-supported formats,
 - `flac`: native FLAC encoding and decoding,
@@ -487,8 +546,8 @@ library, which is bundled with Liquidsoap).
 These are used by Liquidsoap at runtime if present on the system; they do not
 affect compilation:
 
-- `ffmpeg` CLI: used by some operators for external processing (e.g. ReplayGain
-  analysis),
+- `ffmpeg` CLI: used by some operators for external processing (e.g. the
+  `ffmpeg:` protocol and the external decoders),
 - `awscli`: enables the `s3://` and `polly://` protocols for Amazon Web Services,
 - `yt-dlp` (or `youtube-dl`): enables downloading from YouTube and other
-  video platforms via the `youtube://` protocol.
+  video platforms via the `youtube-dl:` and `youtube-pl:` protocols.
