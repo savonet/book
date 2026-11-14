@@ -506,9 +506,12 @@ for the encoders. For instance, the following will not be accepted
 because the number of channels is taken from the variable `c`. Liquidsoap says
 
 ```
+At bad/format-mp3-mono.liq, line 5, char 26:
+output.file(%mp3(channels=c, bitrate=192), "/tmp/backup.mp3", s)
+
 Error 14: Uncaught runtime error:
 type: encoder,
-message: "Invalid value c for channels mode. Only static numbers are allowed.",
+message: "Invalid value c for channels. Only literal values are allowed.",
 stack: at bad/format-mp3-mono.liq, line 5, char 26
 ```
 
@@ -1237,15 +1240,18 @@ the clock waits to see whether one of its sources controls its own latency. Here
 over. The clock therefore hands timing over to `input.alsa` and logs:
 
 ```
+[clock.output.file:3] Animator changes from task to thread (blocks: alsa)
 [clock.output.file:3] Now paced by sync source alsa
 ```
 
-A sound card _paces_ the clock: the clock simply follows the rhythm at which it
-delivers data. Other synchronization sources, such as `input.srt`, rather give
-timestamps that the clock _follows_, within some latency, and the message then
-reads `Now following sync source srt (latency: ..., maximum latency: ...)`.
-The end of the startup message says what runs the streaming loop: here a
-scheduler task, which rests between ticks.
+The end of the startup message says what runs the streaming loop: the clock
+starts as a scheduler task, which rests between ticks. Since `input.alsa` blocks
+while waiting for the soundcard, the clock then moves to a thread of its own,
+which is what the first line above says. A sound card _paces_ the clock: the
+clock simply follows the rhythm at which it delivers data. Other synchronization
+sources, such as a JACK server, rather give timestamps that the clock _follows_,
+within some latency, and the message then reads `Now following sync source
+jack(default) (latency: ..., maximum latency: ...)`.
 
 If we now consider a script where no source enforces synchronization, such as
 
@@ -1275,28 +1281,33 @@ runs the streaming loop as fast as it can (which is what we used
 
 Rather than reading the logs, you can ask Liquidsoap to describe the clocks it
 built and then quit, with the `--describe-clocks` option. On a script which
-crossfades a source, this gives
+crossfades a source, such as
+
+```{.liquidsoap include="liq/describe-clocks.liq" from=header to=footer}
+```
+
+this gives
 
 ```
 Clocks dump:output.dummy [started, auto, task: rests]
-  ticks: 9  time: 0.18s  lateness: -0.006s
-  tick: mean 8.0ms max 71.8ms (slowest: output.dummy)
+  ticks: 12  time: 0.24s  lateness: -0.007s
+  tick: mean 10.7ms max 127.8ms (slowest: output.dummy)
   held: producing 0.1s  resting 0.0s  released 0.0s  no worker 0.0s
   outputs: output.dummy [output.dummy]
   active: -
-  passive: cross [crossfade, crossfade.1], cross.pre_buffer [cross], ...
+  passive: crossfade [track_metadata_deduplicate, metadata_deduplicate], ...
   └─ cross [started, passive, controlled by source cross]
-       ticks: 258  time: 5.16s  lateness: -
-       tick: mean 0.0ms max 0.4ms (slowest: sine.child)
-       held: producing 0.0s  resting 0.0s  released 0.0s  no worker 0.0s
-       outputs: sine.child [cross, sine.child]
+       ticks: 262  time: 5.24s  lateness: -
+       tick: mean 0.3ms max 63.7ms (slowest: sine.child)
+       held: producing 0.1s  resting 0.0s  released 0.0s  no worker 0.0s
+       outputs: sine.child [crossfade, sine.child]
        active: -
-       passive: sine [sine.child, cross]
+       passive: sine [sine.child]
 ```
 
 We see the two clocks, one nested inside the other, and we can check that the
-child clock of `cross` has ticked 258 times where the top-level clock has ticked
-9 times: the child clock is running ahead, which is exactly what `cross` needs
+child clock of `cross` has ticked 262 times where the top-level clock has ticked
+12 times: the child clock is running ahead, which is exactly what `cross` needs
 it for. The first line of each clock tells whether it is started, its sync mode,
 and what runs it, and the `held` line tells where its time went. The companion
 option `--describe-sources` prints the same tree from the point of view of the
@@ -1336,15 +1347,16 @@ instance, the script
 ```{.liquidsoap include="liq/clock-alsa-pulseaudio.liq" from=header}
 ```
 
-will raise the error
+starts, but stops as soon as both outputs have opened their soundcard, with a
+message of the form
 
 ```
-Error 17: Clock output.alsa has multiple synchronization sources. Do you need to set self_sync=false?
-Sync sources:
-  alsa, from output.alsa
-    ...
-  pulseaudio, from output.pulseaudio
-    ...
+[clock.output.alsa:2] Source output.pulseaudio failed (no handler): Clock output.alsa has multiple synchronization sources. Do you need to set self_sync=false?
+[clock.output.alsa:2] Sync sources:
+[clock.output.alsa:2]   alsa, from output.alsa
+[clock.output.alsa:2]     ...
+[clock.output.alsa:2]   pulseaudio, from output.pulseaudio
+[clock.output.alsa:2]     ...
 ```
 
 where each synchronization source is followed by the place in the script where
@@ -1368,6 +1380,8 @@ source `s` in the clock of `add`. The source `s` would have to produce data at
 normal speed and at half speed at the same time, so Liquidsoap refuses to start:
 
 ```
+Unknown position:
+
 Error 11: Clocks stretch and stretch cannot be unified: one is nested in the other.
 ```
 
@@ -1609,21 +1623,26 @@ which takes roughly 1.1 second to generate 1 second of sound:
 ```{.liquidsoap include="liq/sleeper.liq" from=header}
 ```
 
-When playing it you should hear regular glitches and see messages such as
+We use `output.dummy` on purpose: with a soundcard output, we would hear regular
+glitches, but the soundcard sets the pace of the clock, which then does not
+measure its delay and logs none of the following. When running it you should
+see messages such as
 
 ```
-[clock.output.pulseaudio:2] Latency is too high: we must catchup 0.86 seconds!
-[clock.output.pulseaudio:3] Since the last warning: 51 ticks, producing 1.176s, resting 0.820s, released 0.000s, no worker 0.007s, slowest source: output.pulseaudio
+[clock.output.dummy:3] A tick took 1.101s, slowest source: output.dummy
+[clock.output.dummy:2] Latency is too high: we must catchup 1.04 seconds!
+[clock.output.dummy:3] Since the last warning: 51 ticks, producing 1.232s, resting 0.822s, released 0.000s, no worker 0.007s, slowest source: output.dummy
 ```
 
-This means Liquidsoap took _n_+0.86 seconds to produce _n_ seconds of audio, and
-is thus "late". In such a situation, it will try to produce audio faster than
-realtime in order to "catch up" the delay. The second message helps finding out
-why we are late: it tells how long the clock spent producing the stream and
-resting since the last warning, as well as the source whose ticks took the
-longest. A clock which
-spends most of its time producing is limited by the CPU, whereas time spent
-with `no worker` means that the scheduler had no worker available to run it.
+The first message says that a single tick took more than a second, and which
+source was the slowest. The second one means that Liquidsoap took _n_+1.04
+seconds to produce _n_ seconds of audio, and is thus "late". In such a
+situation, it will try to produce audio faster than realtime in order to "catch
+up" the delay. The third message helps finding out why we are late: it tells how
+long the clock spent producing the stream and resting since the last warning, as
+well as the source whose ticks took the longest. A clock which spends most of
+its time producing is limited by the CPU, whereas time spent with `no worker`
+means that the scheduler had no worker available to run it.
 
 Two settings decide when that message appears. The clock stays quiet until the
 delay reaches `settings.clock.log_delay_threshold` (0.2 second by default), and
@@ -1632,7 +1651,7 @@ it then repeats the message at most once every `settings.clock.log_delay`
 default) the clock gives up on catching up, resets its active sources, and logs
 
 ```
-[clock.output.pulseaudio:2] Too much latency! Resetting active sources...
+[clock.output.dummy:2] Too much latency! Resetting active sources...
 ```
 
 #### Coping with catch up errors
