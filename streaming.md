@@ -1425,7 +1425,7 @@ Error 10: A source cannot belong to two clocks (alsa[], pulseaudio[]).
 which indicates it. Some network protocols such as SRT also have their own
 notion of logical time, so that the script
 
-```{.liquidsoap include="liq/bad/clock-srt-pulseaudio.liq" from=header}
+```{.liquidsoap include="liq/clock-srt-pulseaudio.liq" from=header}
 ```
 
 will also fail for exactly the same reasons.
