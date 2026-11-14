@@ -701,10 +701,11 @@ that the user has the right to connect at the given time).
 ```
 
 Here, our function `auth` begins by executing the script `harbor-auth` with the
-username and password as argument. Note that we use `string.quote` to escape
-shell special characters, so that the user cannot introduce shell commands in
-his username for instance... The `process.read.lines` function returns the list
-of lines returned by our script and our function returns `true` or `false`
+username and password as arguments. Note that we pass them in the `args`
+argument instead of inserting them in the command, so that the user cannot
+introduce shell commands in their username for instance (see
+[there](#sec:shell-security)). The `process.read.lines` function returns the
+list of lines returned by our script and our function returns `true` or `false`
 depending on whether this first line is "`allowed`" or not. In this way you
 could easily query an external database of allowed users.
 
@@ -4720,17 +4721,33 @@ Here, `l` contains the list of all our files in the `~/Music` directory. We use
 `list.length`) and finally pass it to the `playlist.list` operator which will
 play all the files.
 
-#### Security
+#### Security {#sec:shell-security}
 
-As usual in the modern world, extra care should be taken when passing data from
-external users to applications, in order to mitigate the possibility of
-executing malicious code. This is typically the case if we use an external
-script in order to validate credentials for `input.harbor`. In such situations,
-one should always apply the function `string.quote`\index{string!escaping} to the users' data, in order
-to remove the possibility that some parts of it are interpreted as bash
-commands. For instance,
+Extra care should be taken when passing data from external users to programs.
+This is typically the case if we use an external script in order to validate
+credentials for `input.harbor`. By default, the command is run by a shell, so if
+we simply inserted the login of the user in it, with
+`"./harbor-auth #{login.user}"`, a user calling themselves `$(rm -rf ~)` would
+have the shell run this command for us! Escaping the string with `string.quote`
+is not enough either: it follows the conventions of JSON, not those of the
+shell, which still interprets `$(...)` inside double quotes.
+
+The safe way is to not use a shell at all. When we give the `args` argument to
+`process.run`, or to one of its variants `process.read`, `process.read.lines`
+and `process.test`, the first argument is the name of the program, and `args` is
+the list of its arguments. The program receives each of them as it is, whatever
+characters it contains:
 
 ```{.liquidsoap include="liq/input.harbor-auth2.liq" from=header to=footer}
+```
+
+Sometimes we do need a shell, for instance in order to pipe the output of a
+program into another one. In this case, each value inserted in the command
+should go through the function
+`process.quote`\indexop{process.quote}\index{string!escaping}, which quotes it
+for the shell:
+
+```{.liquidsoap include="liq/process.quote.liq" from=header to=footer}
 ```
 
 Following this practice should make your script pretty secure, but there is no
@@ -5559,8 +5576,8 @@ answers that this has been performed.
 
 Here, we validate the request by ensuring that the corresponding file
 exists. Generally, you should always validate data coming from users (even if
-you trust them, you never know), especially when passing data in requests
-without `string.quote` as it is the case here for `fname`.
+you trust them, you never know), especially when their data ends up in a request,
+as it is the case here for `fname`.
 
 #### Setting metadata
 
