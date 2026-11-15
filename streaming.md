@@ -359,7 +359,7 @@ offending line, `u = ffmpeg.decode.audio(t)`, and it also says where the type it
 complains about came from: line 4, characters 4 to 18, which is the call to
 `amplify`.
 
-### Muxing tracks
+### Muxing tracks {#sec:muxing-tracks}
 
 A source type lists the tracks the source produces, and nothing else: `sine`
 produces an audio track and no video track. Suppose that you want to generate a
@@ -499,7 +499,6 @@ other in Liquidsoap, and specific restrictions have to be imposed. In
 particular, you cannot use variables or complex expressions in the parameters
 for the encoders. For instance, the following will not be accepted
 
-
 ```{.liquidsoap include="liq/bad/format-mp3-mono.liq" from=header}
 ```
 
@@ -517,6 +516,58 @@ stack: at bad/format-mp3-mono.liq, line 5, char 26
 
 The parameters which do not change the type, such as `bitrate`, do accept
 variables and arbitrary expressions.
+
+#### Tracks must match {#sec:matching-tracks}
+
+\index{track}
+
+The "nothing else" above is strict: an encoder encodes exactly the tracks its
+format names, so the source it is given must have those tracks and no others.
+This matters as soon as one source feeds several outputs. Suppose that we
+archive a video stream, and also want to offer its sound on an audio-only
+Icecast mountpoint:
+
+```{.liquidsoap include="liq/bad/video-audio-only-output.liq" from=header}
+```
+
+The archive needs the video track of `s`, and the `%mp3` encoder has no use for
+it. Instead of silently throwing the video away, which is easy to do by mistake
+and hard to notice, Liquidsoap refuses the script:
+
+```
+At bad/video-audio-only-output.liq, line 9, char 36:
+output.icecast(%mp3, mount="radio", s)
+
+Error 5: a source with a `video` track is used where a source without one is expected.
+  Drop it with `source.drop.video`.
+  Used:     source(audio=pcm(stereo), video=yuv420p('A))
+  Expected: source(audio=pcm(stereo))
+```
+
+The fix is to say that we do mean to drop the video, with
+`source.drop.video`\indexop{source.drop.video}, for the output which does not
+want it:
+
+```{.liquidsoap include="liq/video-audio-only-output.liq" from=header}
+```
+
+The same rule applies to the elements of a list, which all have one type. All
+the variants of an HLS output encode the same source, so they must all have
+video, or none of them: an audio-only rendition of a video stream goes in a
+second output, fed with `source.drop.video(s)`. Similarly, the sources of a
+`fallback` or a `switch` must have the same tracks. Falling back from a video
+source to a playlist of audio files does not work as is: the playlist is then
+expected to have a video track too, and cannot decode its files, which have
+none. We give it one with `source.mux.video`, presented
+[above](#sec:muxing-tracks), for instance a still image:
+
+```{.liquidsoap include="liq/fallback-mux-video.liq" from=header to=footer}
+```
+
+A source whose tracks are not decided yet, such as a `playlist` or a `single`,
+takes the tracks it is used with. This is why `playlist("~/Music")` can be sent
+to `%mp3` without dropping anything. All its uses must then agree, which is
+exactly what fails for `s` in the archive example.
 
 #### Encoded sources
 
