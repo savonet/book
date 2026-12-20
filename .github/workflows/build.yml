@@ -5,13 +5,13 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
     - uses: actions/checkout@v7
     - name: Install packages
       run: |
         sudo apt-get -y update
-        sudo apt-get -y install pandoc texlive texlive-fonts-extra imagemagick poppler-utils pdf2svg ocaml-nox ocaml-findlib libyojson-ocaml-dev ocaml-dune
+        sudo apt-get -y install pandoc texlive texlive-fonts-extra imagemagick poppler-utils pdf2svg ocaml ocaml-findlib libyojson-ocaml-dev ocaml-dune
     - name: Build pandoc filters
       run: |
         git clone https://github.com/smimram/ocaml-pandoc
