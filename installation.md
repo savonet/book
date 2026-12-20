@@ -247,28 +247,28 @@ Docker image
 on [Docker Hub](https://hub.docker.com/r/savonet/liquidsoap). These are
 Debian-based images with Liquidsoap pre-installed, which you can use to easily
 and securely deploy scripts. Each tag also exists in a `-minimal` variant (e.g.
-`v2.5.0-rc1-minimal`), Alpine-based images are provided as
+`v2.5.0-rc2-minimal`), Alpine-based images are provided as
 `savonet/liquidsoap-alpine`, and all of them are also available from
 `ghcr.io/savonet/`.
 
 Images are tagged with:
 
-- a release version (e.g. `v2.5.0-rc1`), which may be updated,
+- a release version (e.g. `v2.5.0-rc2`), which may be updated,
 - a git commit SHA (e.g. `a24bf49`), which is permanent,
 - a rolling-release tag (e.g. `rolling-release-v2.5.x`), which tracks the latest
   snapshot for that branch.
 
-For example, to pull release `2.5.0-rc1`:
+For example, to pull release `2.5.0-rc2`:
 
 ```
-docker pull savonet/liquidsoap:v2.5.0-rc1
+docker pull savonet/liquidsoap:v2.5.0-rc2
 ```
 
 We refer the reader to the Docker documentation for the way such images can be
 used. For instance, you can have a shell on such an image with
 
 ```
-docker run -it --entrypoint /bin/bash savonet/liquidsoap:v2.5.0-rc1
+docker run -it --entrypoint /bin/bash savonet/liquidsoap:v2.5.0-rc2
 ```
 
 By default, the docker image does not have access to the soundcard of the local
@@ -278,7 +278,7 @@ computer inside the image. For instance, you can play a sine (see
 [there](#sec:sound-sine)) by running:
 
 ```
-docker run -it -v /dev/snd:/dev/snd --privileged savonet/liquidsoap:v2.5.0-rc1 'output.alsa(sine())'
+docker run -it -v /dev/snd:/dev/snd --privileged savonet/liquidsoap:v2.5.0-rc2 'output.alsa(sine())'
 ```
 
 This single line should work on any computer on which Docker is installed: no
@@ -316,8 +316,8 @@ The current release status is the following one:
 
 | Branch  | Latest release | Supported     | Rolling Release          |
 |---------|----------------|---------------|--------------------------|
-| `2.5.x` | 2.5.0-rc1      | (pre-release) | `rolling-release-v2.5.x` |
-| `2.4.x` | 2.4.6          | (sunset)      | `rolling-release-v2.4.x` |
+| `2.5.x` | 2.5.0-rc2      | (pre-release) | `rolling-release-v2.5.x` |
+| `2.4.x` | 2.4.7          | (sunset)      | `rolling-release-v2.4.x` |
 | `2.3.x` | 2.3.3          | \ding{55}     | none                     |
 
 This means that all developments and new features are brought to the 2.5.x branch, which is now in its release candidate phase. The 2.4.x branch is being sunset: it still receives fixes until 2.5.0 is released, which leaves some time to adapt scripts to the new features and language improvements.
@@ -443,7 +443,6 @@ always available. The libraries listed below are all optional.
 
 - `inotify`: filesystem watch, to reload playlists automatically when a file
   changes (Linux only; elsewhere, files are checked periodically for changes),
-- `posix-time2`: high-precision system clock, recommended for accurate timing,
 - `lo`: OSC (Open Sound Control) support via liblo, for controlling Liquidsoap
   from phone apps or hardware controllers,
 - `osc-unix`: pure-OCaml OSC alternative to `lo`,

@@ -113,8 +113,12 @@ which will output
 ```
 Generate a sine wave.
 
+Usage:
+
+  sine(id=null, amplitude=1.0, duration=null, 440.0)
+
 Type: (?id : string?, ?amplitude : {float}, ?duration : float?, ?{float}) ->
-source(audio=pcm*)
+ source(audio=pcm*)
 
 Category: Source / Input / Passive
 
@@ -140,15 +144,16 @@ Arguments:
 (this information is also present in [the online
 documentation](https://www.liquidsoap.info/doc-dev/reference.html)).
 
-It begins with a description of the operator, followed by its type\index{type}
-and its category. The `Composition` section describes how `sine` behaves when
-several sources take turns on the same stream. We come back to composition
-below. Then come the arguments\index{argument} (or parameters). Three more
-sections follow the ones printed above: `Methods`, `Callbacks` and `Composition
-methods`. We simply ignore those three for now, as they will be detailed in [a
-subsequent section](#sec:records). Here, we see in the type that `sine` is a
-function, because of the presence of the arrow "`->`"\indexop{->}: the type of
-the arguments is indicated on the left of the arrow and the type of the output is
+It begins with a description of the operator, followed by an example of how to
+call it with all its arguments, its type\index{type} and its category. The
+`Composition` section describes how `sine` behaves when several sources take
+turns on the same stream. We come back to composition below. Then come the
+arguments\index{argument} (or parameters). Three more sections follow the ones
+printed above: `Methods`, `Callbacks` and `Composition methods`. We simply
+ignore those three for now, as they will be detailed in [a subsequent
+section](#sec:records). Here, we see in the type that `sine` is a function,
+because of the presence of the arrow "`->`"\indexop{->}: the type of the
+arguments is indicated on the left of the arrow and the type of the output is
 indicated on the right. More precisely, we see that `sine` takes four arguments
 and returns a source with an audio track made of any number of channels of raw
 samples (the precise meaning of `source` is detailed in [this

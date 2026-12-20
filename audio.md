@@ -1950,9 +1950,11 @@ The operators `fade.in` and `fade.out` respectively fade in and out every track
 of the source given as argument. The `duration` parameter controls the duration
 in seconds of the fade: this corresponds to the length of the ramp on the above
 figures, by default it takes 3 seconds to entirely change the volume. The
-duration can also be changed by using setting the metadata `liq_fade_in` (the
-name can be changed by with the `override_duration` parameter of the
-functions). Finally, the parameter `type` controls the shape of the fade: it can
+duration can also be set for each track, by passing
+`allow_metadata_override=true`{.liquidsoap}: the fades are then read from the
+metadata of the track, `liq_fade_in` for the duration of the fade in and
+`liq_fade_out` for the duration of the fade out. By default, those metadata are
+ignored. Finally, the parameter `type` controls the shape of the fade: it can
 respectively be `"lin"`, `"sin"`, `"log"` and `"exp"` which will respectively
 change the shape of the fade as follows:
 
@@ -1997,17 +1999,15 @@ The default values are 3 seconds for fade in and out and 5 seconds for fade:
 
 ![](fig/transition-default.pdf)
 
-The total duration should always be strictly longer than the one of the fades,
-otherwise the fades will not be complete and you will hear abrupt changes in the
-volume. For instance, with a fade in and out of 3 seconds and a fade duration of
-2 seconds
+The total duration should always be longer than the one of the fades, because a
+fade cannot last longer than the transition which contains it: Liquidsoap
+shortens the fades which do not fit. For instance, with a fade in and out of 3
+seconds and a fade duration of 2 seconds
 
 ```{.liquidsoap include="liq/crossfade3.liq" from=header to=footer}
 ```
 
-we will have the following incomplete transitions:
-
-![](fig/transition-short.pdf)
+both fades will last 2 seconds instead of the 3 seconds we asked for.
 
 The fade duration can be changed by setting the `liq_cross_duration` metadata
 (and the name of the metadata can be changed in the `override_duration`
@@ -2118,11 +2118,10 @@ the metadata, such as a fade duration, must therefore read it from the
 `metadata` field, as we do here, rather than register a metadata handler on
 `a.source` or `b.source`.
 
-A track sometimes ends earlier than expected, for instance when we skip it. The
-`cross` operator then buffers whatever is left of the track and runs the
-transition on that, which can be much shorter than `duration`. Liquidsoap also
-prints a message in the logs when the next track turns out to be shorter than
-`duration`, so watch out for that one if your jingles are shorter than your
+When we skip a track, there is no transition: the `cross` operator drops what it
+had buffered of the skipped track and the next track starts at once. A track
+which is shorter than `duration`, such as a jingle, is crossed over its whole
+length, so watch out for that one if your jingles are shorter than your
 crossfades.
 
 Finally, in order to have the end of a track and the beginning of the next one
@@ -2239,17 +2238,17 @@ in [there](#sec:composition). A _transition_\index{transition} is thus described
 by a function which receives the source which is ending, the source which is
 starting, and returns the source which should be played during the handoff.
 
-By default, this function fades the ending source out, over at most one second,
-and starts the starting source once the fade is over. We can change this
-duration globally with
+By default, this function plays the starting source right away, and fades the
+ending source out below it, over at most one second. We can change this duration
+globally with
 
 ```{.liquidsoap include="liq/max_fade.liq" from=header}
 ```
 
-When the ending source had less than `max_fade` seconds left, the two sources
-are simply played one after the other. Both behaviors only apply when the source
-being left carries audio and nothing else. Video streams and encoded audio, such
-as the one produced by `ffmpeg.copy` and described in
+When the ending source has less than `max_fade` seconds left, it is not faded:
+it plays until its end below the starting source. Both behaviors only apply when
+the source being left carries audio and nothing else. Video streams and encoded
+audio, such as the one produced by `ffmpeg.copy` and described in
 [there](#sec:encoded-streams), cannot be mixed, so those switch immediately
 instead. And when no source
 was interrupted, the function returns the starting source: this is why
@@ -4930,7 +4929,8 @@ The following script uses `request.dynamic` which will call a function
 
 The cue and fade parameters are then applied automatically: `liq_cue_in` and
 `liq_cue_out` are processed during request resolution, while `liq_fade_in` and
-`liq_fade_out` are read by `fade.in` and `fade.out`.
+`liq_fade_out` are read by `fade.in` and `fade.out`, because we pass them
+`allow_metadata_override=true`{.liquidsoap}.
 
 ```{.liquidsoap include="liq/json-fade-cue.liq" from=header}
 ```
