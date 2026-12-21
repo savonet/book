@@ -2125,7 +2125,8 @@ the buffered data which `b.source` plays, and the metadata of the ending track
 was announced when that track started. A transition which needs a value from
 the metadata, such as a fade duration, must therefore read it from the
 `metadata` field, as we do here, rather than register a metadata handler on
-`a.source` or `b.source`.
+`a.source` or `b.source`. For the fade durations, this is done by the
+`cross.plan` operator, which we present [below](#sec:cross-plan).
 
 When we skip a track, there is no transition: the `cross` operator drops what it
 had buffered of the skipped track and the next track starts at once. A track
@@ -2208,6 +2209,37 @@ script plays, with the `autocue:`\index{protocol!autocue} protocol:
 
 which is useful with the `prefix` argument of `playlist`, as we will see for
 the `replaygain:` protocol in [there](#sec:replaygain).
+
+#### Autocue with custom transitions {#sec:cross-plan}
+
+The transition functions we wrote above with `cross` call `fade.out` and
+`fade.in` without any duration. They always fade for 3 seconds, and ignore the
+fade durations computed by autocue. In order to use those, a transition function
+should call two operators:
+
+- `cross.plan`\indexop{cross.plan} takes the two tracks and computes when each
+  fade starts and how long it lasts, from the `liq_fade_in` and `liq_fade_out`
+  metadata of the tracks (and 3 seconds for a track without them),
+- `cross.apply`\indexop{cross.apply} takes the result of `cross.plan` and the
+  two tracks, and returns the source with the two tracks faded and added.
+
+The function `fun (a, b) -> cross.apply(cross.plan(a, b), a, b)`{.liquidsoap}
+is thus the transition of `crossfade`. The plan is a record, and we can change
+its fields before applying it. For instance, suppose that we want the fades of
+autocue, except that a loud track should start at full volume:
+
+```{.liquidsoap include="liq/cross-plan.liq" from=header to=footer}
+```
+
+The function `f` first computes the `plan`. When the starting track `b` is loud,
+it sets the `fade_duration` field of `plan.starting` to 0, which removes the
+fade in, and keeps the rest of the plan: the track `a` still fades out as
+autocue decided. Otherwise, the plan is applied unchanged.
+
+The field `plan.starting` also contains `start`, the time at which the starting
+track begins, and `plan.ending` contains `fade_start`, the time at which the
+ending track begins to fade out. Both are in seconds from the beginning of the
+transition.
 
 #### Custom autocue implementations
 
