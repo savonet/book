@@ -3683,7 +3683,8 @@ Some useful arguments of the `output.file.hls` operator are the following.
   restarted.
 - `playlist`: the name of the main playlist, which is `"stream.m3u8"` by
   default.
-- `segment_duration`: the duration of each segment, 10 seconds by default.
+- `segment_duration`: the duration of each segment, 10 seconds by default. For
+  streams with video, it also depends on the encoder, see [there](#sec:hls-video).
 - `segment_name`: specify a function to generate the name of the segment files.
 - `segments`: the number of segments per playlist, 10 by default.
 - `segments_overhead`: the number of segments to keep, which are not anymore in
