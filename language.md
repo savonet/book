@@ -2880,15 +2880,44 @@ beginning of every hour: this is because, by default, `thread.when` waits for
 the condition to become false before executing the function again (this can be
 altered with the `changed` parameter of `thread.when`).
 
+#### Working on demand
+
+Suppose that we want to send the metadata of each track to a website. The
+website may take several seconds to answer, so the request should not be made
+in the streaming thread. We could register our handler with
+`synchronous=false`, but two handlers can then run at the same time when tracks
+follow each other quickly, and the website might receive the older track last.
+The function `thread.task`\indexop{thread.task} avoids this problem. It takes a
+function, and returns a task whose `wake_up` method runs the function in
+another thread:
+
+```{.liquidsoap include="liq/thread.task.liq" from=header to=footer}
+```
+
+The handler `handle_metadata` stores the metadata in the reference `playing` and
+wakes up the task. Both operations are immediate, so we can register the handler
+with `synchronous=true`. The function `publish` then sends the contents of
+`playing`.
+
+A task never runs its function twice at the same time. When `wake_up` is called
+while the function is running, the function runs once more after it returns,
+even if `wake_up` was called several times. The website might thus miss a track
+which was quickly replaced, but the last run of the function always sends the
+current one.
+
+A task exists until its `stop` method is called: it should be created once, at
+the beginning of the script, and not in a handler.
+
 #### Sharing state between threads {#sec:shared-state}
 
-The two examples above share a reference between the thread we started and the
-rest of the script. Liquidsoap runs script code on several cores at once, so the
-thread which runs `change` and the thread which reads `volume` to amplify the
-sine can be busy at the very same moment. Updating a reference from its own
-value, as we do in the phone example, is two operations: we read `volume`, then
-we write the new value. Another thread can read the same old value in between,
-and the two updates then produce one single change instead of two.
+The phone ring and auto-gain control examples above share a reference between
+the thread we started and the rest of the script. Liquidsoap runs script code
+on several cores at once, so the thread which runs `change` and the thread
+which reads `volume` to amplify the sine can be busy at the very same moment.
+Updating a reference from its own value, as we do in the phone example, is two
+operations: we read `volume`, then we write the new value. Another thread can
+read the same old value in between, and the two updates then produce one single
+change instead of two.
 
 The `atomic`\indexop{atomic} function groups operations which must not be seen
 half-done. It takes a function with no argument, runs it and returns its value,
@@ -2900,6 +2929,22 @@ and no other atomic section runs during that time:
 Two rules apply inside an atomic section: never wait for another thread, and
 never call a method of a source. Waiting or calling a source method holds up
 every other atomic section for as long as the call lasts.
+
+By default, all the atomic sections of a script wait for each other, even when
+they have nothing in common. A section which takes time, for instance because it
+uses files, should have its own lock, which is created with
+`atomic.lock`\indexop{atomic.lock} and passed as the `lock` argument of
+`atomic`.
+For instance, we can count the tracks we have played in a file named "`count`":
+
+```{.liquidsoap include="liq/atomic.lock.liq" from=header to=footer}
+```
+
+The function `update` reads the file and writes it again with the next number.
+If two of them ran at the same time, both could read the same number and we
+would miss a track. Here, a section only waits for the other sections using
+`count_lock`, and the rest of the script is not slowed down. All the sections
+which use the file should be given this same lock.
 
 When the group is exactly "read the value, then write a new one", the method
 `exchange`\indexop{exchange} of references does it in one operation, and we do
