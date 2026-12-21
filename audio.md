@@ -1236,6 +1236,18 @@ jingle, a commercial and an announcement for a show, we could have defined
 ```{.liquidsoap include="liq/jingles-rotate2.liq" from=header to=footer}
 ```
 
+The `rotate` and `random` operators count tracks, so they always play a track
+until its end. In particular, a live source in the list of `rotate` waits for its
+turn, and setting its `track_sensitive` method to `false` changes nothing. When a
+DJ should be able to interrupt the music, the live source should be placed in a
+`fallback` around the rotation:
+
+```{.liquidsoap include="liq/rotate-live.liq" from=header to=footer}
+```
+
+As soon as the DJ connects, the current song or jingle is faded out and we hear
+`live`. When the DJ leaves, the rotation starts again with a new track.
+
 #### Playing jingles regularly
 
 Another approach for jingles consists in playing them at regular time
@@ -6500,6 +6512,11 @@ neither of the two would ever have given way to the other.
 A song which is interrupted in this way is not chopped off but faded out below
 the source which is taking over, as described in
 [there](#sec:transitions-sources).
+
+The operators `rotate` and `random` never interrupt a track: they ignore the
+`track_sensitive` method of their sources and always wait for the end of the
+current track. We have seen in [there](#sec:jingles) how to interrupt them with
+a live source.
 
 #### The other composition methods
 
