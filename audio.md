@@ -377,7 +377,7 @@ list. Finally, the source is created by `request.dynamic` with `next` as
 function returning the next request. Finally, the source is returned, decorated
 with the method `push`.
 
-### Protocols
+### Protocols {#sec:protocols}
 
 We have seen that playlists can contain files which are either local or distant,
 the latter beginning by prefixes such as "`http:`" or "`ftp:`". A _protocol_\index{protocol} is
@@ -466,6 +466,11 @@ echo 'Hello world!' | text2wave > /tmp/temp.wav
 ```
 
 and play the resulting file.
+
+Beware that such an uri can come from anywhere an uri is accepted. A playlist
+which contains a line beginning with `process:` runs the command written on this
+line, so you should only play playlists from people you trust, as explained in
+[there](#sec:security).
 
 #### Registering new protocols
 
@@ -4759,7 +4764,7 @@ Here, `l` contains the list of all our files in the `~/Music` directory. We use
 `list.length`) and finally pass it to the `playlist.list` operator which will
 play all the files.
 
-#### Security {#sec:shell-security}
+#### Passing data to programs {#sec:shell-security}
 
 Extra care should be taken when passing data from external users to programs.
 This is typically the case if we use an external script in order to validate
@@ -4802,9 +4807,11 @@ follows:
 
 When this is done, every execution of a program by `process.run` (or derived
 functions) will be done using the sandboxing program `bwrap` (which can be
-changed with the configuration key `sandbox.binary`). The following
-configuration keys can then be set in order to change the permissions the run
-programs have by default:
+changed with the configuration key `sandbox.binary`). If `bwrap` is missing or
+cannot create a sandbox, which is often the case inside a Docker container,
+Liquidsoap refuses to start rather than run your programs without protection.
+The following configuration keys can then be set in order to change the
+permissions the run programs have by default:
 
 - `sandbox.ro`: which directories the programs can read from (the root directory
   by default),
@@ -5029,7 +5036,8 @@ Related configuration keys can be set:
 
 - `settings.server.telnet.bind_addr`: the IPs from which the telnet server
   accepts commands (`"127.0.0.1"` by default, which means that only the local
-  host can connect to the server, for security reasons),
+  host can connect to the server, for security reasons: the telnet server asks
+  for no password, see [there](#sec:security)),
 - `settings.server.telnet.port`: the port on which the server is listening
   (`1234` by default),
 - `settings.server.timeout`: timeout for read and write operations (30 seconds
@@ -5586,7 +5594,7 @@ which will provide an answer of the following form:
 This could then used by an AJAX backends to fetch the current metadata of our
 radio.
 
-#### Enqueuing tracks
+#### Enqueuing tracks {#sec:enqueuing}
 
 We can also make use of the arguments of the serving function. For instance, we
 want that, whenever we go to an url of the form
@@ -5739,7 +5747,109 @@ help:
   `http.transport.ssl` if you want https connections, as we have seen in
   [there](#sec:input.harbor).
 
-Monitoring and testing
+Security {#sec:security}
+--------
+
+\index{security}
+
+Suppose that your radio has been running for a while. A DJ connects from home, a
+website pushes the requests of the listeners, and a friend maintains one of the
+playlists. Each of them sends data to your script, and you should know what this
+data can do.
+
+Liquidsoap takes care of the people nobody vouched for. A client which has not
+given the right password, or a file which is badly encoded, cannot run a command
+on your machine, cannot read a file your script did not name, and cannot stop
+your stream. The rest depends on your script, which is a program like any other:
+it runs the commands, reads the files and opens the ports you tell it to. We go
+through the questions you should ask yourself.
+
+### Who can connect?
+
+Each server started by your script is a door to your machine. For harbor, the
+door is guarded by a password or by your own `auth` function, as we have seen in
+[there](#sec:input.harbor). The functions you register with
+`harbor.http.register` are called for everybody, so that a page which skips the
+current track skips it for anyone who knows its url.
+
+The telnet server has no password at all. Anyone who can connect to it can push
+a request in a queue, and a request can run a command, as we will see below.
+This is why it only accepts connections from the local host by default. Keep it
+this way, and remember that every user and every program of this host can
+connect to it. If you need to control the radio from another machine, connect to
+the host with `ssh` first.
+
+### Who chooses what is played?
+
+An uri is more than the name of a file. The protocols we have seen in
+[there](#sec:protocols) also apply to the uris found in playlists and in request
+queues, and the `process` protocol runs a command. If the playlist maintained by
+your friend contains the line
+
+```
+process:wav,rm -rf ~ && cp test.wav $(output)
+```
+
+then your home directory is erased when the track is prepared. You should thus
+only play the playlists of people whom you would allow to run commands on your
+machine, and fetch distant playlists with `https`, so that nobody can change
+them on the way.
+
+When the uri comes from someone you do not know, such as a listener using your
+website, do not push it directly. The safest way is to let the listener choose a
+number in a list of songs you prepared. At the very least, check that the uri is
+the name of an existing file, as we did with `file.exists` in the function
+`play` of [there](#sec:enqueuing): an uri beginning with `process:` is not, and
+is thus refused.
+
+### Where does this string go?
+
+A string is harmless until it is inserted in a text which is read by another
+program. Interpolation, as in `"#{x}"`{.liquidsoap}, inserts the value as it is,
+so each kind of text needs its own function:
+
+- for a program, pass the value in the `args` argument of `process.run`, or use
+  `process.quote` inside a shell command, as detailed in
+  [there](#sec:shell-security),
+- for an url, use `url.encode`\indexop{url.encode},
+- for a webpage, use `string.escape.html`\indexop{string.escape.html}: the title
+  of a song is written by whoever encoded the file, and can contain a script,
+- for a database, use `sqlite.escape`\indexop{sqlite.escape}.
+
+### Who knows the passwords?
+
+The password `hackme` is known to everybody, and should be changed everywhere it
+is the default: in Icecast, in `input.harbor` and in `output.icecast`. A
+password sent over a connection which is not encrypted can be read on the way,
+so use `https` when the DJs connect through the internet.
+
+Your passwords should not appear in the script if you share it, nor in the logs
+if you send them to someone in order to get some help. The values listed in
+`settings.log.secrets` are replaced by `<redacted>` in every line of the logs.
+For instance, we can read the password from the environment variable
+`RADIO_PASS` and hide it from the logs with
+
+```{.liquidsoap include="liq/log-secrets.liq" from=header to=footer}
+```
+
+### What if something goes wrong?
+
+You should limit what can be lost. Do not run Liquidsoap as the administrator
+(`root`) of the machine. Create a user for the radio, which can read your music
+and write your recordings, and nothing more. The sandbox presented in
+[there](#sec:shell-security) does the same for the programs run by your script.
+
+Finally, keep Liquidsoap up to date, as well as the libraries it uses, such as
+FFmpeg, which reads all the files you play. The security problems which were
+found in Liquidsoap, and the versions which fix them, are listed on [the
+website](https://www.liquidsoap.info/security/).
+
+You should also notice when something goes wrong: a DJ who connects at an
+unusual hour, a playlist which keeps failing, a number of listeners which does
+not look right. Watching your radio is the subject of [the next
+section](#sec:monitoring).
+
+Monitoring and testing {#sec:monitoring}
 ----------------------
 
 If you have read this (long) chapter up to there, you should now have all the
