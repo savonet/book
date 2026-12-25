@@ -405,6 +405,11 @@ the expression between `#{` and `}` on its own.
 
 \index{string!raw}
 
+Interpolation is convenient, but it can also be a trap. A string which contains
+`#{`, backslashes or quotes for its own reasons, such as a shell command, a
+regular expression or a piece of JavaScript, has to be escaped carefully, and an
+interpolated string built from data we do not control can end up containing
+something we did not intend, which matters when it is a command to be executed.
 When a string should be taken verbatim, without any interpolation or escape
 processing, you should use the _raw string_ syntax `{|...|}`\index{string!raw}:
 
@@ -475,8 +480,12 @@ other useful string-related function are
 - `string.quote`: quote a string following the JSON and JavaScript escaping
   rules,
 - `process.quote`\indexop{process.quote}: escape the characters which are
-  special for the shell (you should always use `process.quote` when passing a
-  string to an external program).
+  special for the shell (you should always use `process.quote` when inserting a
+  string in a shell command, and never `string.quote`, which does not protect
+  against the shell). Whenever possible, you should rather give the arguments
+  of the program in the `args` argument of `process.run` and its variants,
+  which runs the program without a shell, as explained in
+  [there](#sec:shell-security).
 
 #### Regular expressions {#sec:regexp}
 

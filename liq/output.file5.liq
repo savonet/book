@@ -4,7 +4,7 @@ radio = source.run(radio, every=2., {radio.skip()})
 # header
 def on_file(fname)
   log.important("Making a backup of #{fname}.")
-  process.run("cp #{fname} /radio/backup/")
+  process.run("cp", args=[fname, "/radio/backup/"])
 end
 def on_error(err)
   log.severe("Could not archive the file: #{err}")
