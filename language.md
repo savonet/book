@@ -1182,7 +1182,7 @@ has been streaming blank for some period of time, and `on_start` and
 Many other operators also take more specific handlers as arguments. For
 instance, the operator `input.harbor`, which allows users to connect to a
 Liquidsoap instance and send streams, has `on_connect` and `on_disconnect`
-arguments which allow the registration of handlers for the connection and
+methods which allow the registration of handlers for the connection and
 disconnection of users.
 
 ### Anonymous functions
@@ -2655,16 +2655,12 @@ some user-contributed data is used). This is further detailed in
 
 The function `thread.run`\indexop{thread.run} can be used to run a function asynchronously in a _thread_, meaning
 that the function will be executed in parallel to the main program and will not
-block other computations if it takes time. It takes five optional arguments:
+block other computations if it takes time. It takes four optional arguments:
 
 - `delay`: if specified, the function will not be run immediately, but after the
 specified number of seconds,
 - `every`: if specified, the function will be run regularly, every given number
 of seconds,
-- `fast`: `true` by default, states that the function returns quickly. Pass
-`fast=false` for a function which waits, such as one fetching a page over the
-internet, and Liquidsoap will run it with a lower priority than the resolution
-of requests,
 - `on_error`: a handler called with the error when the function raises one. When
 we pass `on_error`, the errors raised by the function are silenced unless the
 handler raises them again,

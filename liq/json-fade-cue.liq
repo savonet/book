@@ -11,5 +11,6 @@ def next_song()
   request.create(song)
 end
 s = request.dynamic(next_song)
-s = fade.out(fade.in(s))
+s = fade.in(track_sensitive=true, allow_metadata_override=true, s)
+s = fade.out(track_sensitive=true, allow_metadata_override=true, s)
 output(s)

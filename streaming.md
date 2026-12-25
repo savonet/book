@@ -374,23 +374,28 @@ blue screen (obtained by taking the output of `blank`, which is black and mute,
 and filling it in blue), we add them and finally play the resulting source `s`.
 Well, this does not work. The operator `add` takes a list of sources, lists
 cannot contain heterogeneous elements, and `a` and `b` do not have the same
-tracks: `a` has audio only and `b` has video only. Liquidsoap says
+tracks: `a` has audio only and `b` has audio and video. Liquidsoap says
 
 ```
-At bad/blue-sine.liq, line 4, char 12:
+At bad/blue-sine.liq, line 5, char 12:
 s = add([a, b])
 
-Error 5: this value has type
-  _.{composition_type : _, on_select : (...) -> source(audio=_)} (inferred at bad/blue-sine.liq, line 3, char 4-39)
-but it should be a subtype of the type of the value at bad/blue-sine.liq, line 4, char 8-14
-  _.{composition_type : _, on_select : (...) -> source(audio=_, video=_, _)} (inferred at bad/blue-sine.liq, line 2, char 4-10)
+Error 5: a source with a `video` track is used where a source without one is expected.
+  Drop it with `source.drop.video`.
+  Used:     source(audio='A, video=yuv420p('B))
+where
+  'A is a track of type: pcm, pcm_s16, pcm_f32, yuv420p, metadata or track_marks and a track of type: pcm, pcm_s16 or pcm_f32
+  Expected: source(audio='A)
+where
+  'A is a track of type: pcm, pcm_s16, pcm_f32, yuv420p, metadata or track_marks and a track of type: pcm, pcm_s16 or pcm_f32
 ```
 
-The part to read is the `source(...)` at the end of each of the two types: one
-element of the list has an audio track only, and the other one has an audio
-track and a video track. The `composition_type` and `on_select` around them are
-the composition methods we met [there](#sec:composition), which `add` carries
-along; they are not the cause of the error.
+The `Used:` line is the type of `b`, which has a video track. The `Expected:`
+line is the type that `a`, which has no video track, imposes on every element of
+the list. The `where` lines detail which contents the audio
+track can have, and we can ignore them here. Liquidsoap suggests to drop the
+video track of `b` with `source.drop.video`, but here we rather want the
+opposite: give a video track to `a`.
 
 Adding a video track to a source which does not have one is the job of
 `source.mux.video`\index{mux}, whose type is
@@ -1648,9 +1653,10 @@ loop carries on:
 ```
 
 Every handler which can take time should be registered this way. The scheduler
-keeps `settings.scheduler.blocking_tasks` threads (8 by default) for the
-handlers which block on something, and raising that number is the answer if you
-register a lot of them and see them queue up behind each other.
+runs at most `settings.scheduler.blocking_tasks` (64 by default) of the handlers
+registered with `synchronous=false` at the same time, together with the
+functions of `thread.run`. Raising that number is the answer if you register a
+lot of them and see them queue up behind each other.
 
 Clocks themselves run as scheduler tasks rather than as threads of their own, so
 a clock which is ahead of real time parks and lets the scheduler wake it up
