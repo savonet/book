@@ -3098,7 +3098,7 @@ The main functions in order to create and manipulate audio streams are
 - `fallback`: plays the first available source in a list,
 - `switch`: plays a source depending on a condition,
 - `crossfade`: fade successive tracks,
-- `output.icecast`, `output.hls`, `output.file`: output on Icecast, an HLS
+- `output.icecast`, `output.file.hls`, `output.file`: output on Icecast, an HLS
   playlist, or in a file,
 - `request.queue`: create a queue that can be dynamically be fed with user's
   requests and will play them in the order they were received.

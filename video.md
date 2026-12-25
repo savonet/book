@@ -962,7 +962,7 @@ which includes
 
 - `output.file`: for recording in a file,
 - `output.icecast`: for streaming using Icecast,
-- `output.hls`: for generating HLS playlists streams,
+- `output.file.hls`: for generating HLS playlists streams,
 - `output.dummy`: for discarding a source.
 
 We do not explain them here again: the only difference with audio is the choice
@@ -1184,8 +1184,45 @@ Specific inputs and outputs
 
 The two standard methods for streaming video are the same as those which have
 already been presented for audio in [there](#sec:outputs): they are Icecast
-(with `output.icecast`) and HLS (with `output.hls`). The only difference is that
-the encoder should be one which has support for video.
+(with `output.icecast`) and HLS (with `output.file.hls`). The main difference is
+that the encoder should be one which has support for video.
+
+#### Duration of HLS segments {#sec:hls-video}
+
+A player starts decoding a video at a keyframe\index{keyframe}, so each
+HLS\index{HLS} segment has to begin with one. The operator `output.file.hls`
+starts a new segment at the keyframe which is the closest to `segment_duration`
+seconds after the start of the segment, taking the earlier one when two are as
+close, or when the later one would make the segment too long. By default, there
+is nothing to do: when the video is encoded without specifying the `g`
+parameter, Liquidsoap chooses a value for which all the segments have the
+requested duration.
+
+If we set `g` ourselves, the time between two keyframes should divide the
+duration of the segments. For instance, with 25 images per second and segments
+of 6 seconds, `g=50` inserts a keyframe every 2 seconds and the segments last 6
+seconds. With `g=60`, there is a keyframe every 2.4 seconds and the segments
+last 4.8 seconds. With `g=250`, there is a keyframe every 10 seconds and the
+segments last 10 seconds, which is more than the duration announced to the
+players, and some of them might stop. In the last two cases, Liquidsoap prints a
+message in the logs.
+
+Here is a stream in two qualities, with a keyframe every 2 seconds:
+
+```{.liquidsoap include="liq/hls-video.liq" from=header to=footer}
+```
+
+Both qualities use the same value for `g`, so that their segments start at the
+same time and a player can switch from one to the other. The parameter
+`sc_threshold=0` prevents `libx264` from inserting other keyframes when the
+scene changes. The operator `output.file.hls` already sets it for `libx264` when
+it is not given, so that we only write it here to make it explicit.
+
+When the video is transmitted without being encoded again, with `%video.copy`,
+the keyframes are those of the original video. If they are 4 seconds apart, the
+segments last 4 seconds even though we requested 6. In this case,
+`segment_duration` should be a multiple of the time between the keyframes of the
+original video.
 
 ### Streaming platforms
 
