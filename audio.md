@@ -6396,20 +6396,20 @@ example, the script
 ```{.liquidsoap include="liq/clock-alsa-pulseaudio-full.liq" from=header}
 ```
 
-will fail with the error
+stops as soon as both outputs have opened their soundcard, with a message of the
+form
 
 ```
-At radio.liq, line 4, char 0-21:
-output.pulseaudio(s)
-
-Error 17: clock output.alsa has multiple synchronization sources. Do you need to set self_sync=false?
-
-Sync sources:
- alsa from source output.alsa
- pulseaudio from source output.pulseaudio
+[clock.output.alsa:2] Source output.pulseaudio failed (no handler): Clock output.alsa has multiple synchronization sources. Do you need to set self_sync=false?
+[clock.output.alsa:2] Sync sources:
+[clock.output.alsa:2]   alsa, from output.alsa
+[clock.output.alsa:2]     ...
+[clock.output.alsa:2]   pulseaudio, from output.pulseaudio
+[clock.output.alsa:2]     ...
 ```
 
-The error names the clock, and lists the two sources which are fighting over it.
+The message names the clock, and lists the two sources which are fighting over
+it, each followed by the place in the script where it was created.
 There are two ways to fix this.
 
 #### Using buffers
