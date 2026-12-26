@@ -28,4 +28,4 @@ USER liquidsoap
 
 RUN make files
 
-RUN make test
+RUN make -j$(nproc) --output-sync=target test
